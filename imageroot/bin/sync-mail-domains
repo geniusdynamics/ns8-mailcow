@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+"""The mail domains of mailcow and their DNS records (pypkg/maildns.py).
+
+Reads the active domains and alias domains of the mailcow database and
+their DKIM public keys (mailcow Redis), then:
+
+- stores them in state/mail-domains.json for the list-domains action;
+- raises dmarc-domains-changed when the list changed, for ns8-parsedmarc
+  (tenant domains, when parsedmarc_module is set) and ns8-checkdmarc;
+- writes the records through ns8-dnshelper when dns_publish is on.
+
+Run by mail-domains.timer (every 15 minutes), by configure-module,
+configure-mail-domains and the publish-dns-records action.
+
+Options: --force (raise the event and publish even when nothing changed),
+--dry-run (only report what dnshelper would change), --print (write the
+new state as JSON on stdout).
+"""
+
+import fcntl
+import json
+import os
+import subprocess
+import sys
+
+import agent
+import agent.tasks
+import maildns
+import mailcow_ns8
+
+
+def log(message):
+    print(message, file=sys.stderr)
+
+
+def dkim_keys():
+    """{domain: (selector, public key)} from the mailcow Redis, None if it
+    does not answer"""
+    script = ('for h in DKIM_SELECTORS DKIM_PUB_KEYS; do echo "#$h"; '
+              'redis-cli -a "$REDISPASS" --no-auth-warning --raw HGETALL "$h"; done')
+    proc = subprocess.run(["podman", "exec", "redis-mailcow-app", "sh", "-c", script],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        return None
+    hashes, current = {}, None
+    for line in proc.stdout.splitlines():
+        if line.startswith("#DKIM_"):
+            current = hashes.setdefault(line[1:], [])
+        elif current is not None:
+            current.append(line.strip())
+    selectors = dict(zip(hashes.get("DKIM_SELECTORS", [])[0::2], hashes.get("DKIM_SELECTORS", [])[1::2]))
+    keys = dict(zip(hashes.get("DKIM_PUB_KEYS", [])[0::2], hashes.get("DKIM_PUB_KEYS", [])[1::2]))
+    return {domain.lower(): (selectors.get(domain) or "dkim", key) for domain, key in keys.items() if key}
+
+
+def collect(settings):
+    host = os.environ["MAILCOW_HOSTNAME"].lower()
+    domains = mailcow_ns8.mail_domains()
+    keys = dkim_keys()
+    if domains is None or keys is None:
+        return None
+    dmarc_rua, tls_rua = maildns.report_addresses(settings, agent.tasks.run)
+    result = []
+    for domain in sorted(domains):
+        dkim = []
+        if domain in keys:
+            selector, key = keys[domain]
+            dkim.append((selector, f"v=DKIM1;k=rsa;t=s;s=email;p={key}"))
+        records = maildns.mail_records(
+            domain, host,
+            spf="v=spf1 mx a -all",
+            dkim=dkim,
+            dmarc=maildns.dmarc_value(settings["dmarc_policy"], dmarc_rua),
+            tls_rpt_rua=tls_rua,
+            autoconfig=True,
+        )
+        result.append({"domain": domain, "tenant": settings["dmarc_tenant"], "records": records})
+    return result
+
+
+def main():
+    os.chdir(os.environ["AGENT_STATE_DIR"])
+    lock = open(".mail-domains.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    if not os.getenv("MAILCOW_HOSTNAME") or not os.path.exists("mailcow.env"):
+        return 0  # not configured yet
+    settings = maildns.settings_from_env()
+    domains = collect(settings)
+    if domains is None:
+        log("sync-mail-domains: the mailcow database or Redis does not answer, retried later")
+        return 0 if "--print" not in sys.argv else 1
+    rdb = agent.redis_connect(privileged=True)
+    state = maildns.sync(domains, settings, rdb, os.environ["AGENT_ID"], os.environ["MODULE_ID"],
+                         agent.tasks.run, force="--force" in sys.argv, dry_run="--dry-run" in sys.argv)
+    for domain, info in sorted((state.get("dns") or {}).get("domains", {}).items()):
+        if info["status"] in ("error", "not_permitted") and "--dry-run" not in sys.argv:
+            log(agent.SD_WARNING + f"sync-mail-domains: DNS records of {domain}: {info['status']} {info['detail']}")
+    if "--print" in sys.argv:
+        json.dump(state, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

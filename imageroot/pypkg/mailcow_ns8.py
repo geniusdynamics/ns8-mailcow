@@ -8,6 +8,7 @@
 import os
 import secrets
 import string
+import subprocess
 import sys
 
 import agent
@@ -277,3 +278,17 @@ def mail_modules_on_node():
 
 def log(message):
     print(message, file=sys.stderr)
+
+
+def mail_domains():
+    """Active domains and alias domains of the mailcow database, None if
+    MariaDB does not answer"""
+    query = ("SELECT domain FROM domain WHERE active = 1 "
+             "UNION SELECT alias_domain FROM alias_domain WHERE active = 1")
+    proc = subprocess.run(
+        ["podman", "exec", "mysql-mailcow-app", "sh", "-c",
+         'exec mariadb -N -B -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "$1"', "sh", query],
+        capture_output=True, text=True)
+    if proc.returncode != 0:
+        return None
+    return {line.strip().lower() for line in proc.stdout.splitlines() if line.strip()}
