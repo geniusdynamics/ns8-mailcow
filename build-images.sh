@@ -95,7 +95,7 @@ buildah add "${container}" ui/dist /ui
 # traefik fulladm: routes and the certificate of the mail host name.
 # node fwadm: open the mail ports on the node firewall.
 buildah config --entrypoint=/ \
-    --label="org.nethserver.authorizations=traefik@node:fulladm node:fwadm" \
+    --label="org.nethserver.authorizations=traefik@node:fulladm node:fwadm dnshelper@cluster:dnswriter parsedmarc@any:reader" \
     --label="org.nethserver.tcp-ports-demand=1" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.max-per-node=1" \

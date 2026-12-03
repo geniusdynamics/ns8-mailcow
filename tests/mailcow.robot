@@ -198,6 +198,36 @@ Check the routes of the mail domains
     Should Not Contain    ${routes}    ${module_id}-san-autoconfig.routes.example.net
     Should Contain    ${routes}    ${module_id}-san-webmail.example.org
 
+Check the mail domains and their DNS records
+    Run SQL on mailcow    INSERT INTO domain (domain) VALUES ('dns.example.net')
+    ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"parsedmarc_module":"parsedmarc","dmarc_policy":"strict"}'
+    ...    return_rc=True    return_stderr=True
+    Should Not Be Equal As Integers    ${rc}    0    invalid settings were accepted
+    Should Contain    ${output}    invalid_module_id
+    ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_tenant":"Acme","dmarc_rua":"dmarc@reports.example.net","tls_rpt_rua":"none"}'
+    ...    return_rc=True    return_stderr=True
+    Should Be Equal As Integers    ${rc}    0    configure-mail-domains failed: ${output} ${err}
+    Run on module    sync-mail-domains
+    ${output} =    Execute Command    api-cli run module/${module_id}/list-domains
+    &{result} =    Evaluate    json.loads($output)    modules=json
+    ${domains} =    Evaluate    {d["domain"]: d for d in $result["domains"]}
+    Should Contain    ${domains}    dns.example.net
+    ${checks} =    Evaluate    sorted({r["check"] for r in $domains["dns.example.net"]["records"]})
+    Should Contain    ${checks}    mx
+    Should Contain    ${checks}    dmarc
+    ${dmarc} =    Evaluate    [r["value"] for r in $domains["dns.example.net"]["records"] if r["check"] == "dmarc"][0]
+    Should Be Equal    ${dmarc}    v=DMARC1; p=none; rua=mailto:dmarc@reports.example.net
+    Should Be Equal    ${domains["dns.example.net"]["tenant"]}    Acme
+    # Without dnshelper the preview reports it and changes nothing
+    ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/publish-dns-records --data '{"dry_run":true}'
+    ...    return_rc=True    return_stderr=True
+    Should Be Equal As Integers    ${rc}    0    publish-dns-records failed: ${output} ${err}
+    Should Contain    ${output}    dnshelper_missing
+    ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/publish-dns-records --data '{}'
+    ...    return_rc=True    return_stderr=True
+    Should Contain    ${output}    dns_publish_disabled
+    Run SQL on mailcow    DELETE FROM domain WHERE domain = 'dns.example.net'
+
 Check the CrowdSec rules
     [Tags]    crowdsec
     ${output}  ${rc} =    Execute Command    add-module ghcr.io/nethserver/crowdsec:latest 1
