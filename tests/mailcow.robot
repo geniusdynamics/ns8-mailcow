@@ -203,7 +203,7 @@ Check the mail domains and their DNS records
     ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"parsedmarc_module":"parsedmarc","dmarc_policy":"strict"}'
     ...    return_rc=True    return_stderr=True
     Should Not Be Equal As Integers    ${rc}    0    invalid settings were accepted
-    Should Contain    ${output}    invalid_module_id
+    Should Contain    ${output}    parsedmarc_module_pattern
     ${output}    ${err}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_tenant":"Acme","dmarc_rua":"dmarc@reports.example.net","tls_rpt_rua":"none"}'
     ...    return_rc=True    return_stderr=True
     Should Be Equal As Integers    ${rc}    0    configure-mail-domains failed: ${output} ${err}
