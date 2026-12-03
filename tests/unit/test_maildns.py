@@ -158,6 +158,10 @@ class TestPlan(unittest.TestCase):
         remove, add, results = maildns.plan_zone("example.org", recs, existing)
         self.assertEqual((remove, add, results[0]["status"]), ([], [], "in_sync"))
 
+    def test_manual_records_are_not_written(self):
+        recs = [maildns.record("mx", "MX", "example.org", "10 postal.example.org", "incoming", policy="manual")]
+        self.assertEqual(maildns.plan_zone("example.org", recs, []), ([], [], []))
+
     def test_cname_conflict(self):
         existing = [{"name": "autoconfig", "type": "A", "data": "192.0.2.1"}]
         recs = [r for r in domain()["records"] if r["type"] == "CNAME"]

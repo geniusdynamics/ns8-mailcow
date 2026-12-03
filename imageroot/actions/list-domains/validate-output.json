@@ -94,10 +94,7 @@
                                 },
                                 "policy": {
                                     "type": "string",
-                                    "enum": [
-                                        "create",
-                                        "replace"
-                                    ]
+                                    "enum": ["create", "replace", "manual"]
                                 }
                             }
                         }

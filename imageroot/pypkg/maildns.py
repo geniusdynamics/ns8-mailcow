@@ -25,7 +25,9 @@ file form without quotes (TXT) and without final dots (host names).
   values of the same type at that name that start like it are replaced;
 - "create": the record is added when the name has no record of that type
   (for TXT: none starting like it, so SPF and DMARC records written by
-  hand are kept); a different value is reported, never changed.
+  hand are kept); a different value is reported, never changed;
+- "manual": listed for the administrator, never written (an MX record of
+  a domain that may receive its mail elsewhere).
 
 Only the standard library and the NS8 agent library are used.
 """
@@ -257,7 +259,7 @@ def plan_zone(zone, records, existing):
     remove, add, results = [], [], []
     for rec in records:
         rel = relative(rec["name"], zone)
-        if rel is None:
+        if rel is None or rec.get("policy") == "manual":
             continue
         rtype = rec["type"]
         wanted = norm(rtype, rec["value"])
