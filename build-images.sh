@@ -23,11 +23,11 @@ corepack_version=0.36.0
 # renovate: datasource=github-tags packageName=mailcow/mailcow-dockerized
 MAILCOW_RELEASE=2026-11
 # renovate: datasource=docker packageName=docker.io/library/mariadb
-MARIADB_VERSION=10.11.19
+MARIADB_VERSION=10.11.20
 # renovate: datasource=docker packageName=docker.io/library/redis
 REDIS_VERSION=7.4.12-alpine
 # renovate: datasource=docker packageName=docker.io/library/memcached
-MEMCACHED_VERSION=1.6.45-alpine
+MEMCACHED_VERSION=1.6.46-alpine
 # renovate: datasource=docker packageName=ghcr.io/mailcow/unbound
 UNBOUND_VERSION=1.26.2-1
 # renovate: datasource=docker packageName=ghcr.io/mailcow/clamd
@@ -43,13 +43,13 @@ DOVECOT_VERSION=2.3.21.1-4
 # renovate: datasource=docker packageName=ghcr.io/mailcow/postfix
 POSTFIX_VERSION=3.10.12-1
 # renovate: datasource=docker packageName=ghcr.io/mailcow/postfix-tlspol
-POSTFIX_TLSPOL_VERSION=1.14.0
+POSTFIX_TLSPOL_VERSION=1.14.5
 # renovate: datasource=docker packageName=ghcr.io/mailcow/nginx
 NGINX_VERSION=1.30.6-2
 # renovate: datasource=docker packageName=ghcr.io/mailcow/netfilter
 NETFILTER_VERSION=1.67
 # renovate: datasource=docker packageName=ghcr.io/mailcow/dockerapi
-DOCKERAPI_VERSION=2.15
+DOCKERAPI_VERSION=2.16
 # renovate: datasource=docker packageName=ghcr.io/mailcow/olefy
 OLEFY_VERSION=1.16
 
